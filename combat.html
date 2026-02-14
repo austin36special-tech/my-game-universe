@@ -1,0 +1,236 @@
+<script>
+// --- AUDIO ENGINE ---
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playHitSound(type) {
+    const oscillator = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    if (type === 'hit') {
+        oscillator.type = 'square'; // Harsh, SF6-style hit
+        oscillator.frequency.setValueAtTime(150, audioCtx.currentTime);
+        oscillator.frequency.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+        gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+    } else if (type === 'explosion') {
+        oscillator.type = 'sawtooth'; // Deep, Dragon Ball explosion
+        oscillator.frequency.setValueAtTime(100, audioCtx.currentTime);
+        oscillator.frequency.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+        gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+    }
+
+    oscillator.start();
+    oscillator.stop(audioCtx.currentTime + 0.5);
+}
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = 800;
+    canvas.height = 500;
+
+<div id="win-screen" style="display:none; position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); text-align:center; background:rgba(0,0,0,0.9); padding:50px; border:5px solid #fcc200; border-radius:20px; z-index:1000;">
+    <h1 style="color:#fcc200; font-size:4rem; margin:0;">VICTORY</h1>
+    <p id="winner-name" style="color:#00e5ff; font-size:1.5rem; letter-spacing:5px;"></p>
+    <div id="pose-preview" style="width:100px; height:150px; background:#fcc200; margin:20px auto; box-shadow: 0 0 30px #fcc200;"></div>
+    <button onclick="window.location.reload()" style="padding:15px 30px; background:#fcc200; border:none; cursor:pointer; font-weight:bold;">PLAY AGAIN</button>
+</div>
+
+    // --- SAVE/LOAD LOGIC ---
+    let savedInventory = JSON.parse(localStorage.getItem('game_inventory')) || [];
+    let playerPower = 100;
+
+    // If you have a Fused character, they become your avatar!
+    if(savedInventory.length > 0) {
+        let bestChar = savedInventory.reduce((prev, current) => (prev.power > current.power) ? prev : current);
+        playerPower = bestChar.power;
+        console.log("Loading Hero: " + bestChar.name);
+    }
+
+    let player = {
+        x: 100, y: 300, w: 50, h: 80,
+        vx: 0, vy: 0, 
+        speed: 5 + (playerPower / 100), // Speed scales with power!
+        ki: 100, hp: 100,
+        color: '#00e5ff'
+    };
+
+    // Boss State
+    let boss = {
+        name: "MULTIVERSE OVERLORD",
+        x: 600, y: 200, w: 100, h: 150,
+        hp: 500, maxHp: 500,
+        stagger: 0, 
+        active: true,
+        phase: 1
+    };
+
+    let particles = [];
+    const keys = {};
+    window.addEventListener('keydown', e => keys[e.code] = true);
+    window.addEventListener('keyup', e => keys[e.code] = false);
+
+    function update() {
+        // Movement Logic
+        if (keys['KeyW']) player.vy = -player.speed;
+        else if (keys['KeyS']) player.vy = player.speed;
+        else player.vy *= 0.9;
+
+        if (keys['KeyA']) player.vx = -player.speed;
+        else if (keys['KeyD']) player.vx = player.speed;
+        else player.vx *= 0.9;
+
+        player.x += player.vx;
+        player.y += player.vy;
+
+        // Combat Logic (J = Punch, K = Ki Blast)
+        if (keys['KeyJ']) checkBossHit(1 * (playerPower/100), 2);
+        if (keys['KeyK'] && player.ki > 5) {
+            player.ki -= 2;
+            checkBossHit(5 * (playerPower/100), 10);
+            createExplosion(player.x + 60, player.y + 40, '#fcc200');
+        }
+
+        // Boss AI (Simple movement)
+        if (boss.active) {
+            boss.y += Math.sin(Date.now() / 500) * 2;
+            if (boss.stagger >= 100) {
+                boss.active = false; // Stunned state
+                setTimeout(() => { boss.stagger = 0; boss.active = true; }, 3000);
+            }
+        }
+
+        // UI Updates
+        document.getElementById('hp-bar').style.width = player.hp + '%';
+        document.getElementById('stagger-bar').style.width = boss.stagger + '%';
+    }
+
+    function checkBossHit(dmg, stag) {
+        let dist = Math.hypot(player.x - boss.x, player.y - boss.y);
+        if (dist < 120) && boss.hp > 0) {
+            boss.hp -= dmg;
+            boss.stagger += stag;
+
+
+            createExplosion(boss.x + 50, boss.y + 75, '#ff0000');
+            if (boss.hp <= 0) {
+                alert("BOSS DEFEATED! You earned 1000 Ki Crystals!");
+                let crystals = parseInt(localStorage.getItem('ki_crystals')) || 0;
+                localStorage.setItem('ki_crystals', crystals + 1000);
+                window.location.reload();
+// --- NEW AUDIO TRIGGER ---
+        playHitSound(dmg > 10 ? 'explosion' : 'hit');
+        
+        screenShake = 15;
+        createExplosion(boss.x + 50, boss.y + 75, '#ff0000');
+
+        if (boss.hp <= 0) {
+            triggerWin();
+            }
+        }
+    }
+
+function triggerWin() {
+    boss.active = false;
+    const winScreen = document.getElementById('win-screen');
+    const winnerText = document.getElementById('winner-name');
+    const poseBox = document.getElementById('pose-preview');
+    
+    // Get the name of your Fused hero from memory
+    let savedInventory = JSON.parse(localStorage.getItem('game_inventory')) || [];
+    let bestChar = savedInventory.length > 0 ? savedInventory[savedInventory.length - 1] : {name: "CHAMPION"};
+    
+    winnerText.innerText = bestChar.name + " WINS!";
+    poseBox.style.backgroundColor = player.color; // Matches your fusion color
+    
+    winScreen.style.display = 'block';
+    playHitSound('explosion'); // Final victory boom
+}
+
+
+    function createExplosion(x, y, color) {
+        for(let i=0; i<5; i++) {
+            particles.push({x, y, vx: (Math.random()-0.5)*10, vy: (Math.random()-0.5)*10, life: 15, color});
+        }
+    }
+
+    function draw() {
+// 1. APPLY SCREEN SHAKE
+    ctx.save();
+    if (screenShake > 0.5) {
+        ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+    }
+
+    // 2. CLEAR & BACKGROUND
+    ctx.clearRect(-100, -100, canvas.width + 200, canvas.height + 200);
+    
+    // 3. DRAW IMPACT FLASH
+    if (frameFlash > 0) {
+        ctx.fillStyle = "rgba(255,255,255,0.8)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    // 4. DRAW AFTER-IMAGES (Trails)
+    trails.forEach((t, i) => {
+        ctx.globalAlpha = i / 20;
+        ctx.fillStyle = player.color;
+        ctx.fillRect(t.x, t.y, player.w, player.h);
+    });
+    ctx.globalAlpha = 1.0;
+
+    // 5. DRAW PLAYER WITH KI AURA
+    ctx.shadowBlur = 20 + Math.sin(Date.now() / 100) * 10; // Pulsating Aura
+    ctx.shadowColor = player.color;
+    ctx.fillStyle = player.color;
+    ctx.fillRect(player.x, player.y, player.w, player.h);
+    ctx.shadowBlur = 0;
+
+    // 6. DRAW BOSS
+    if (boss.hp > 0) {
+        ctx.fillStyle = boss.active ? '#4a0000' : '#fff';
+        ctx.shadowBlur = boss.active ? 10 : 40;
+        ctx.shadowColor = 'red';
+        ctx.fillRect(boss.x, boss.y, boss.w, boss.h);
+        ctx.shadowBlur = 0;
+    }
+
+    // (Keep Particles and UI)
+    
+    ctx.restore(); // Restore camera after shake
+    requestAnimationFrame(draw);
+    update();
+}
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Draw Player
+        ctx.fillStyle = player.color;
+        ctx.fillRect(player.x, player.y, player.w, player.h);
+
+        // Draw Boss (Giant Red Shadow)
+        if (boss.hp > 0) {
+            ctx.fillStyle = boss.active ? '#4a0000' : '#fff';
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = 'red';
+            ctx.fillRect(boss.x, boss.y, boss.w, boss.h);
+            ctx.shadowBlur = 0;
+            
+            // Boss HP Text
+            ctx.fillStyle = "white";
+            ctx.fillText(boss.name + " HP: " + Math.floor(boss.hp), boss.x, boss.y - 10);
+        }
+
+        // Draw Particles
+        particles.forEach((p, i) => {
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x, p.y, 4, 4);
+            p.x += p.vx; p.y += p.vy; p.life--;
+            if(p.life <= 0) particles.splice(i, 1);
+        });
+
+        requestAnimationFrame(draw);
+        update();
+    }
+    draw();
+</script>

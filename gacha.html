@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Multiverse Gacha & Fusion Lab</title>
+    <style>
+        :root {
+            --gold: #fcc200;
+            --cyan: #00e5ff;
+            --rarity-ssr: linear-gradient(45deg, #ff00ea, #fcc200);
+        }
+        body { background: #0b0b0e; color: white; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 20px; text-align: center; }
+        
+        .currency-display { font-size: 1.5rem; color: var(--gold); margin-bottom: 20px; text-shadow: 0 0 10px var(--gold); }
+        
+        .gacha-machine {
+            background: #1a1a2e;
+            border: 3px solid #333;
+            padding: 40px;
+            border-radius: 20px;
+            display: inline-block;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+        }
+
+        .pull-button {
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            background: var(--rarity-ssr);
+            border: none;
+            color: black;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: transform 0.2s;
+        }
+        .pull-button:hover { transform: scale(1.05); }
+
+        .inventory {
+            margin-top: 40px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        .card {
+            width: 150px;
+            background: #222;
+            border: 2px solid #444;
+            padding: 15px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .card.selected { border-color: var(--cyan); box-shadow: 0 0 15px var(--cyan); }
+        .card img { width: 100%; height: 100px; background: #333; border-radius: 5px; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+
+        .fusion-area {
+            margin-top: 30px;
+            background: rgba(0, 229, 255, 0.1);
+            padding: 20px;
+            border-radius: 15px;
+            border: 1px dashed var(--cyan);
+            display: none;
+        }
+
+        #result-text { font-size: 1.2rem; color: var(--gold); margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="currency-display">KI CRYSTALS: <span id="balance">5000</span></div>
+
+    <div class="gacha-machine">
+        <h2 style="margin-top:0">MULTIVERSE SUMMON</h2>
+        <button class="pull-button" onclick="summon()">SUMMON (500 crystals)</button>
+    </div>
+
+    <div id="fusion-ui" class="fusion-area">
+        <h3>FUSION CHAMBER</h3>
+        <p>Two fighters selected. Initiate fusion?</p>
+        <button class="pull-button" style="background: var(--gold)" onclick="fuse()">FUSE FIGHTERS</button>
+    </div>
+
+    <div id="result-text"></div>
+
+    <h3>YOUR SQUAD</h3>
+    <div class="inventory" id="inventory">
+        </div>
+
+<script>
+// At the top of your script
+let crystals = parseInt(localStorage.getItem('ki_crystals')) || 5000;
+let inventory = JSON.parse(localStorage.getItem('game_inventory')) || [];
+
+    let crystals = 5000;
+    const pool = [
+        { name: "Franklin (GTA)", power: 75, type: "Street", icon: "🚗" },
+        { name: "Vegeta (DBZ)", power: 95, type: "Energy", icon: "🥗" },
+        { name: "Chun-Li (SF6)", power: 85, type: "Combat", icon: "🤜" },
+        { name: "Endfield Operator", power: 80, type: "Tactical", icon: "⚔️" },
+        { name: "Trevor (GTA)", power: 82, type: "Chaos", icon: "🚁" },
+        { name: "Goku (Super)", power: 98, type: "Energy", icon: "☀️" }
+    ];
+
+    let inventory = [];
+    let selectedForFusion = [];
+
+    function summon() {
+        if (crystals < 500) return alert("Not enough crystals!");
+        
+        crystals -= 500;
+        document.getElementById('balance').innerText = crystals;
+
+        const prize = pool[Math.floor(Math.random() * pool.length)];
+        const newItem = { ...prize, id: Date.now() };
+        inventory.push(newItem);
+        renderInventory();
+        
+        document.getElementById('result-text').innerText = "YOU PULLED: " + newItem.name + "!";
+    }
+
+    function renderInventory() {
+        const container = document.getElementById('inventory');
+        container.innerHTML = '';
+        
+        inventory.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'card' + (selectedForFusion.includes(item.id) ? ' selected' : '');
+            card.onclick = () => selectCard(item.id);
+            card.innerHTML = `
+                <div class="card-img"><img>${item.icon}</div>
+                <strong>${item.name}</strong><br>
+                POWER: ${item.power}
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    function selectCard(id) {
+        if (selectedForFusion.includes(id)) {
+            selectedForFusion = selectedForFusion.filter(sid => sid !== id);
+        } else if (selectedForFusion.length < 2) {
+            selectedForFusion.push(id);
+        }
+        
+        document.getElementById('fusion-ui').style.display = (selectedForFusion.length === 2) ? 'block' : 'none';
+        renderInventory();
+    }
+
+    function fuse() {
+        const char1 = inventory.find(i => i.id === selectedForFusion[0]);
+        const char2 = inventory.find(i => i.id === selectedForFusion[1]);
+
+        const fusedName = char1.name.split(' ')[0] + "-" + char2.name.split(' ')[0];
+        const fusedPower = Math.floor((char1.power + char2.power) * 1.2);
+
+        const fusedChar = {
+            name: fusedName + " (FUSION)",
+            power: fusedPower,
+            type: "Ultimate",
+            icon: "🌌",
+            id: Date.now()
+
+// Add this to your Gacha script to save your team
+function saveSquadToGame() {
+    const squad = inventory.slice(-3); // Takes your newest 3 characters
+    localStorage.setItem('playerSquad', JSON.stringify(squad));
+    alert("Squad Synced to Combat Engine!");
+}
+        };
+
+        // Remove old cards, add new one
+        inventory = inventory.filter(i => !selectedForFusion.includes(i.id));
+        inventory.push(fusedChar);
+        selectedForFusion = [];
+        
+        document.getElementById('fusion-ui').style.display = 'none';
+        document.getElementById('result-text').innerText = "FUSION SUCCESSFUL: " + fusedName + " Created!";
+        renderInventory();
+    }
+</script>
+</body>
+</html>

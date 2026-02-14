@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multiverse Clash: 4-Player Hub</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        :root { --gold: #fcc200; --cyan: #00e5ff; --bg: #0a0a0c; }
+        body { background: var(--bg); color: white; font-family: sans-serif; margin: 0; overflow: hidden; }
+        
+        /* UI Styling */
+        #nav-bar { background: #16161a; padding: 15px; border-bottom: 2px solid var(--gold); display: flex; justify-content: space-between; align-items: center; }
+        .tab-btn { background: transparent; border: 1px solid var(--cyan); color: var(--cyan); padding: 10px 20px; cursor: pointer; font-weight: bold; }
+        .tab-btn.active { background: var(--cyan); color: black; }
+
+        #multiplayer-lobby { background: #1a1a2e; padding: 10px; font-size: 0.8rem; border-bottom: 1px solid #333; display: flex; gap: 20px; align-items: center; justify-content: center; }
+        
+        iframe { width: 100%; height: calc(100vh - 120px); border: none; }
+        
+        .status-bar { position: fixed; bottom: 0; width: 100%; background: #000; padding: 5px; font-size: 0.7rem; color: #888; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div id="nav-bar">
+    <h2 style="margin:0; color:var(--gold); font-style: italic;">MULTIVERSE CLASH</h2>
+    <div>
+        <button class="tab-btn active" onclick="switchTab('gacha')">SUMMON & FUSE</button>
+        <button class="tab-btn" onclick="switchTab('combat')">COMBAT ARENA</button>
+    </div>
+</div>
+
+<div id="multiplayer-lobby">
+    <span>OFFLINE: 🎮 Plug & Play (Up to 4)</span>
+    <span>|</span>
+    <span>ONLINE ID: <b id="my-id" style="color:var(--cyan)">Connecting...</b></span>
+    <input type="text" id="friend-id" placeholder="Friend's ID" style="background:#000; color:white; border:1px solid #444; padding:5px;">
+    <button onclick="connectToFriend()" style="background:var(--gold); border:none; padding:5px 10px; font-weight:bold; cursor:pointer;">JOIN FRIEND</button>
+</div>
+
+<div id="game-container">
+    <iframe id="engine-frame" src="about:blank"></iframe>
+</div>
+
+<div class="status-bar">
+    CONTROLLER SUPPORT: ENABLED | PVP: TOGGLEABLE | ENGINE: GEMINI-V3-FLASH
+</div>
+
+<script>
+    const frame = document.getElementById('engine-frame');
+    let currentTab = 'gacha';
+
+    // 1. NAVIGATION SYSTEM
+    function switchTab(tab) {
+        currentTab = tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        event.target.classList.add('active');
+        
+        // We simulate switching between the Gacha and Combat pages
+        // In your final site, these would be the HTML files we created
+        if(tab === 'gacha') frame.src = 'gacha.html';
+        if(tab === 'combat') frame.src = 'combat.html';
+    }
+
+    // 2. SIMPLE MULTIPLAYER (PEER-TO-PEER)
+    const peer = new Peer();
+    peer.on('open', id => document.getElementById('my-id').innerText = id);
+
+    peer.on('connection', conn => {
+        conn.on('data', data => {
+            console.log("Remote Player Data:", data);
+            // This sends data to the Combat Engine iframe
+            frame.contentWindow.postMessage({type: 'REMOTE_MOVE', data: data}, '*');
+        });
+    });
+
+    function connectToFriend() {
+        const id = document.getElementById('friend-id').value;
+        const conn = peer.connect(id);
+        conn.on('open', () => {
+            alert("Connected to Friend!");
+            // Start syncing your position
+            setInterval(() => {
+                conn.send({ x: 100, y: 100, action: 'sync' }); 
+            }, 30);
+        });
+    }
+
+    // Initialize
+    window.onload = () => frame.src = 'gacha.html';
+</script>
+</body>
+</html>
